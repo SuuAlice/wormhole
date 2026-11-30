@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Copilotへの毎日の文句をMicrosoft Listsに貯めて、スキルとLinterを育てる</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-header: rgba(255, 255, 255, 0.85);
+      --bg-subtle: #f7f9f9;
+      --bg-hover: rgba(15, 20, 25, 0.08);
+      --bg-code-inline: #eff3f4;
+      --bg-code-block: #16181c;
+      --bg-code-bar: #202327;
+      --text-primary: #0f1419;
+      --text-secondary: #536471;
+      --text-code-block: #e7e9ea;
+      --border: #eff3f4;
+      --border-strong: #cfd9de;
+      --accent: #1d9bf0;
+      --accent-soft: rgba(29, 155, 240, 0.1);
+      --table-head-bg: #0f1419;
+      --table-head-text: #ffffff;
+      --table-stripe: #f7f9f9;
+      --shadow-card: 0 2px 12px rgba(15, 20, 25, 0.06);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    html[data-theme="dim"] {
+      --bg: #15202b;
+      --bg-header: rgba(21, 32, 43, 0.85);
+      --bg-subtle: #1e2732;
+      --bg-hover: rgba(247, 249, 249, 0.1);
+      --bg-code-inline: #273340;
+      --bg-code-block: #0f171e;
+      --bg-code-bar: #192430;
+      --text-primary: #f7f9f9;
+      --text-secondary: #8b98a5;
+      --text-code-block: #e7e9ea;
+      --border: #38444d;
+      --border-strong: #38444d;
+      --accent: #1d9bf0;
+      --accent-soft: rgba(29, 155, 240, 0.16);
+      --table-head-bg: #273340;
+      --table-head-text: #f7f9f9;
+      --table-stripe: #192430;
+      --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #000000;
+      --bg-header: rgba(0, 0, 0, 0.82);
+      --bg-subtle: #16181c;
+      --bg-hover: rgba(231, 233, 234, 0.1);
+      --bg-code-inline: #202327;
+      --bg-code-block: #16181c;
+      --bg-code-bar: #202327;
+      --text-primary: #e7e9ea;
+      --text-secondary: #71767b;
+      --text-code-block: #e7e9ea;
+      --border: #2f3336;
+      --border-strong: #2f3336;
+      --accent: #1d9bf0;
+      --accent-soft: rgba(29, 155, 240, 0.18);
+      --table-head-bg: #202327;
+      --table-head-text: #e7e9ea;
+      --table-stripe: #0d0f12;
+      --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 17px;
+      line-height: 1.82;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Sticky X-style top navigation bar */
+    .x-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background-color: var(--bg-header);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .reading-progress {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 2.5px;
+      width: 0%;
+      background-color: var(--accent);
+      transition: width 0.08s linear;
+    }
+
+    .x-topbar-inner {
+      max-width: 720px;
+      height: 54px;
+      margin: 0 auto;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .x-topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .x-logo-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      color: var(--text-primary);
+      text-decoration: none;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease;
+    }
+
+    .x-logo-mark:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .x-topbar-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .x-topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9999px;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .theme-switcher {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9999px;
+      background-color: var(--bg-subtle);
+    }
+
+    .theme-btn {
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 9999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      background: transparent;
+      position: relative;
+    }
+
+    .theme-btn::before {
+      content: "";
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      border: 1.5px solid var(--border-strong);
+      display: block;
+    }
+
+    .theme-btn[data-set-theme="light"]::before {
+      background-color: #ffffff;
+    }
+
+    .theme-btn[data-set-theme="dim"]::before {
+      background-color: #15202b;
+    }
+
+    .theme-btn[data-set-theme="dark"]::before {
+      background-color: #000000;
+    }
+
+    .theme-btn[aria-pressed="true"]::before {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    /* TOC Panel */
+    .toc-drawer {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 0 16px;
+      display: none;
+    }
+
+    .toc-drawer.is-open {
+      display: block;
+    }
+
+    .toc-card {
+      margin-top: 12px;
+      padding: 16px 20px;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      background-color: var(--bg-subtle);
+    }
+
+    .toc-card-title {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .toc-list a {
+      display: block;
+      padding: 4px 8px;
+      border-radius: 8px;
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 14px;
+      line-height: 1.45;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .toc-list a:hover {
+      background-color: var(--bg-hover);
+      color: var(--accent);
+    }
+
+    .toc-list .toc-h3 a {
+      padding-left: 22px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .toc-list .toc-h3 a:hover {
+      color: var(--accent);
+    }
+
+    /* Main X Article Column */
+    .x-article-shell {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 36px 20px 88px;
+    }
+
+    .x-article-header {
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .x-article-title {
+      margin: 0 0 18px;
+      font-size: clamp(26px, 4.4vw, 35px);
+      font-weight: 800;
+      line-height: 1.28;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      word-break: auto-phrase;
+    }
+
+    .x-article-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      color: var(--text-secondary);
+    }
+
+    .x-meta-dot {
+      color: var(--text-secondary);
+    }
+
+    /* Article Body Typography */
+    .x-article-body p {
+      margin: 0 0 1.35em;
+    }
+
+    .x-article-body h2 {
+      margin: 2.4em 0 0.8em;
+      font-size: clamp(21px, 3vw, 25px);
+      font-weight: 800;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      scroll-margin-top: 72px;
+    }
+
+    .x-article-body h3 {
+      margin: 1.9em 0 0.65em;
+      font-size: clamp(18px, 2.4vw, 20px);
+      font-weight: 800;
+      line-height: 1.4;
+      color: var(--text-primary);
+      scroll-margin-top: 72px;
+    }
+
+    .x-article-body h4 {
+      margin: 1.5em 0 0.6em;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--text-primary);
+      scroll-margin-top: 72px;
+    }
+
+    .x-article-body ul,
+    .x-article-body ol {
+      margin: 0 0 1.45em;
+      padding-left: 1.5em;
+    }
+
+    .x-article-body li {
+      margin-bottom: 0.55em;
+      padding-left: 0.25em;
+    }
+
+    .x-article-body li:last-child {
+      margin-bottom: 0;
+    }
+
+    .x-article-body li::marker {
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    .x-article-body code:not(pre code) {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      padding: 0.14em 0.42em;
+      border-radius: 6px;
+      background-color: var(--bg-code-inline);
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    /* Figure Caption Slots (from original X Article screenshots) */
+    .x-figure-caption {
+      margin: 1.4em 0 1.8em;
+      padding: 14px 16px;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      background-color: var(--bg-subtle);
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .x-figure-icon {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      color: var(--text-secondary);
+    }
+
+    .x-figure-caption figcaption {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    /* Tables */
+    .x-table-wrap {
+      margin: 1.2em 0 1.8em;
+      overflow-x: auto;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      background-color: var(--bg);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .x-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+      line-height: 1.55;
+      text-align: left;
+      min-width: 540px;
+    }
+
+    .x-table thead th {
+      background-color: var(--table-head-bg);
+      color: var(--table-head-text);
+      font-weight: 700;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .x-table tbody td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--text-primary);
+    }
+
+    .x-table tbody tr:nth-child(even) {
+      background-color: var(--table-stripe);
+    }
+
+    .x-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .x-table td:first-child {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .x-table td:nth-child(2) {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      white-space: nowrap;
+    }
+
+    .x-table td:nth-child(3) {
+      white-space: nowrap;
+      color: var(--text-secondary);
+    }
+
+    /* Code Blocks */
+    .x-code-card {
+      margin: 1.35em 0 1.8em;
+      border-radius: 14px;
+      overflow: hidden;
+      background-color: var(--bg-code-block);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-card);
+    }
+
+    .x-code-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background-color: var(--bg-code-bar);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 12px;
+    }
+
+    .x-code-lang {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: #8b98a5;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .x-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 9999px;
+      background: transparent;
+      color: #e7e9ea;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .x-copy-btn:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .x-copy-btn.copied {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .x-code-card pre {
+      margin: 0;
+      padding: 16px 18px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .x-code-card code {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--text-code-block);
+      tab-size: 4;
+      white-space: pre;
+      display: block;
+    }
+
+    /* Footer */
+    .x-article-footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .x-footer-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9999px;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .x-footer-btn:hover {
+      background-color: var(--bg-hover);
+    }
+
+    @media (max-width: 600px) {
+      body {
+        font-size: 16px;
+      }
+
+      .x-article-shell {
+        padding: 24px 16px 64px;
+      }
+
+      .x-code-card pre {
+        padding: 14px;
+      }
+
+      .x-code-card code {
+        font-size: 12.5px;
+      }
+    }
+
+    @media print {
+      .x-topbar,
+      .toc-drawer,
+      .x-copy-btn,
+      .x-article-footer {
+        display: none !important;
+      }
+
+      body {
+        background: #ffffff !important;
+        color: #0f1419 !important;
+      }
+
+      .x-article-shell {
+        max-width: 100%;
+        padding: 0;
+      }
+
+      .x-code-card {
+        box-shadow: none;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="x-topbar">
+    <div class="reading-progress" id="readingProgress" aria-hidden="true"></div>
+    <div class="x-topbar-inner">
+      <div class="x-topbar-left">
+        <a href="#top" class="x-logo-mark" aria-label="先頭へ戻る">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+          </svg>
+        </a>
+        <span class="x-topbar-title">記事</span>
+      </div>
+      <div class="x-topbar-controls">
+        <button type="button" class="icon-btn" id="tocToggle" aria-expanded="false" aria-controls="tocDrawer">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"/>
+            <line x1="4" y1="12" x2="15" y2="12"/>
+            <line x1="4" y1="18" x2="18" y2="18"/>
+          </svg>
+          目次
+        </button>
+        <div class="theme-switcher" role="group" aria-label="表示テーマ">
+          <button type="button" class="theme-btn" data-set-theme="light" aria-label="ライト" title="ライト" aria-pressed="true"></button>
+          <button type="button" class="theme-btn" data-set-theme="dim" aria-label="ダークブルー" title="ダークブルー" aria-pressed="false"></button>
+          <button type="button" class="theme-btn" data-set-theme="dark" aria-label="ブラック" title="ブラック" aria-pressed="false"></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="toc-drawer" id="tocDrawer" aria-label="記事の目次">
+    <div class="toc-card">
+      <p class="toc-card-title">目次</p>
+      <ul class="toc-list" id="tocList"></ul>
+    </div>
+  </nav>
+
+  <main class="x-article-shell" id="top">
+    <article>
+      <header class="x-article-header">
+        <h1 class="x-article-title">Copilotへの毎日の文句をMicrosoft Listsに貯めて、スキルとLinterを育てる</h1>
+        <div class="x-article-meta">
+          <span class="x-meta-dot">·</span>
+          <time>11月21日</time>
+        </div>
+      </header>
+
+      <div class="x-article-body">
+        <p>「Copilotでも自分だけのMicrosoft Listsを作って、通常のCopilot Chatのスキルから棚卸しできるようにしておけば、Microsoft環境だけでも改善ループを回せる」</p>
+        <p>Xにこう投稿したところ、いいねよりブックマークのほうが多くつきました。 私も普段、自分の開発環境では毎日か2日に1回は会話履歴を見返して、スキルやLinterを棚卸ししています。ただ、Microsoft 365の環境だけで同じことができるのか、実際にどう組めば運用に乗るのか。気になっている人が多いようです。</p>
+        <p>Power AutomateやCopilot Studioを最初から大掛かりに組まなくても、まずはMicrosoft Lists 2つと、通常のCopilot ChatにZIPで登録するスキルから始められます。しかも、スキルの中にPythonのLinterを入れておくと、通常のチャットの中でそのままコードが走り、曜日の間違いや敬称抜けまで自動でチェックしてくれます。</p>
+        <p>実際にMicrosoft 365の検証環境で、そのまま再現できる形まで組み上げました。なぜこの形にしたのか、検証環境で何が起きたのか、そして再現するための列設計とコード一式をまとめます。</p>
+
+        <h2 id="sec-1">不満のメモを <code>SKILL.md</code> に足し続けるだけでは、うまく育たない</h2>
+        <p>スキルを育てようとするとき、最初に思いつくのは「気に入らなかった点をメモしておき、あとで <code>SKILL.md</code> にルールを足す」やり方です。</p>
+        <p>ただ、これを続けると2つの問題が出てきます。</p>
+        <p>1つ目は、メモの要約だけだと、AIが誤ったルールを足してしまうことです。 たとえば「3パターン出て邪魔だった」とだけメモを残したとします。あとからそのメモを見て棚卸しをしたAIは、「複数案を出すのを禁止する」というルールを足してしまいます。</p>
+        <p>でも、元の会話を見返すと「そのときは自分から『3パターン作って』と頼んでいた」というケースは普通にあります。自分が送った依頼文、Copilotの返答、それに対するダメ出しの原文が残っていれば、「無条件で禁止するのではなく、指定がないときだけ完成版を1案にする」と正しく判断できます。</p>
+        <p>2つ目は、何でも文章で書き足していくと、ルールが守られなくなることです。 Copilotでは用途ごとに複数のスキルを持てますが、1つのスキルの中でも例外や細かい作法を全部 <code>SKILL.md</code> に書き足していくと、指示がどんどん長くなります。すると、社外メールを作るときに社内チャット用のルールまで毎回読まれることになり、大事な決まりほど抜けていきます。</p>
+        <p>さらに、日付と曜日の照合や敬称のチェックのように、プログラムなら確実に判定できることまで文章で頼み続けるのも無理があります。</p>
+        <p>通常のCopilot ChatにZIPで登録するスキルは、<code>SKILL.md</code> 本体だけでなく、参考ファイル（<code>references/</code>）やPythonスクリプト（<code>scripts/</code>）を一緒に入れられます。そこで今回は、自分の開発リポジトリと同じ考え方で、役割を4つに分けました。</p>
+        <ul>
+          <li>プログラムで確実にチェックできること → スキルに同梱する PythonのLinter（<code>scripts/</code>） に任せる</li>
+          <li>どの場面でも毎回守る基本ルール → <code>SKILL.md</code> に理由と一緒に短く書く</li>
+          <li>特定の場面だけで使う細かいノウハウ → <code>references/</code> と承認済みノウハウ用リストに分け、必要な場面だけ読み分ける</li>
+          <li>日々の会話の原文とダメ出し → 生ログ専用のリストにそのまま貯め、棚卸しで上の3つに振り分ける</li>
+        </ul>
+
+        <h2 id="sec-2">Microsoft環境で気をつけたい点：Work IQは何でも拾ってくる</h2>
+        <p>通常のCopilot ChatでWork IQをオンにしていると、組み込みのSharePointツールが自動で動き、自分の個人用リスト（マイ リスト）へ行を直接追加・更新できます。書き込みや更新の前には必ず「確認／キャンセル」のカードが出るため、AIが勝手にリストを書き換えることもありません。Power AutomateやCopilot Studioを組まずにここから始められるのは、この仕組みがあるからです。</p>
+
+        <figure class="x-figure-caption">
+          <svg class="x-figure-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <circle cx="8.5" cy="10" r="1.5"/>
+            <path d="M21 15l-4.5-4.5L7 19"/>
+          </svg>
+          <figcaption>普段の会話からリストへ登録するときに出る確認カードの例。対象リストのIDと登録内容、確認・キャンセルボタンが表示される</figcaption>
+        </figure>
+
+        <p>ただ、便利な反面、気をつけるべき挙動があります。Work IQをオンにしていると、Microsoft 365の中にある幅広い情報をAIが自動で拾ってきます。</p>
+        <p>もし1つのリストの中に、まだ直していない不満や失敗した出力の原文、見送ったボツ案まで、採用済みのルールと一緒に混ざっていたらどうなるでしょうか。普段の仕事中にWork IQが失敗ログまで勝手に参照し、回答に余計な内容が混ざってしまいます。</p>
+        <p>そのため、リストは最初から2つに分けます。</p>
+        <ol>
+          <li>AI改善ログ（生ログ用）：会話の「依頼原文・問題が起きた出力の抜粋・指摘原文」をそのまま入れる場所。普段の業務スキルからは参照しないと明記します。</li>
+          <li>AI運用ノウハウ（承認済みノウハウ用）：棚卸しで人が承認したルールだけを登録する場所。承認状態（下書き／承認済み／廃止） と 場面タグ を持たせ、業務スキルは「承認済み」かつ該当する場面（または全般）の行だけを読むように指定します。</li>
+        </ol>
+        <p>リストを2つに分けておけば、個人で使うときはチャットで承認した瞬間に 承認済み で登録できます。チームで使うなら、AIにまず 下書き として登録させ、管理者が確認してから 承認済み に変える多段承認もそのまま組めます。</p>
+
+        <h2 id="sec-3">検証環境で1サイクル動かした結果</h2>
+        <p>細かい設計図に入る前に、この仕組みをMicrosoft 365の検証環境へ組み込み、1サイクル動かした結果を先に示します。</p>
+
+        <h3 id="sec-3-1">1. 会話の原文を残したことで、棚卸しの提案内容が変わった</h3>
+        <p>日程調整メール、商談のお礼メール、社内チャット報告の3パターンを動かし、依頼文・Copilotの出力・ダメ出しを原文のまま AI改善ログ へ記録しました。</p>
+
+        <figure class="x-figure-caption">
+          <svg class="x-figure-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <circle cx="8.5" cy="10" r="1.5"/>
+            <path d="M21 15l-4.5-4.5L7 19"/>
+          </svg>
+          <figcaption>依頼原文ログ・NG出力ログ・指摘原文ログ・場面タグまで入った「AI改善ログ」リスト</figcaption>
+        </figure>
+
+        <p>次に新しいチャットを開き、棚卸し用スキル（<code>skill-feedback-loop</code>）で未実施の3件を棚卸しさせます。するとCopilotは、依頼原文ログ と 指摘原文ログ を突き合わせ、次の4つへ仕分けて提案してきました。</p>
+        <ul>
+          <li>Linterスクリプト：候補日の曜日抜け、宛名の役職止め、指定がないときの複数案や絵文字、余計な解説見出しのチェック</li>
+          <li><code>SKILL.md</code>の基本ルール：基本は完成版1案・解説なしとしつつ、「ユーザーが明示した形式の指定は優先する」</li>
+          <li>場面別ノウハウ：社外メールの社内メモ分離、日程調整の曜日表記、社内チャットの箇条書き構成</li>
+          <li>見送り：複数案や絵文字の無条件禁止（ログ1の依頼原文には「3パターン作って」、ログ3には「絵文字も使って」と書かれており、無条件禁止にすると自分の指示と矛盾するため）</li>
+        </ul>
+
+        <figure class="x-figure-caption">
+          <svg class="x-figure-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <circle cx="8.5" cy="10" r="1.5"/>
+            <path d="M21 15l-4.5-4.5L7 19"/>
+          </svg>
+          <figcaption>会話の依頼原文まで照合し、「無条件禁止ではなく明示指定の有無を条件にする」と判断した棚卸し提案の一部</figcaption>
+        </figure>
+
+        <p>不満の要約しか残っていなければ、AIは「3案禁止・絵文字禁止」とそのまま足して終わりだったはずです。会話の原文ごとリストに貯めてあるからこそ、「そもそも自分の依頼文と矛盾していないか」まで見抜いた提案になりました。</p>
+
+        <h3 id="sec-3-2">2. Work IQがオンでも、承認済みかつ該当場面のルールだけを拾えた</h3>
+        <p>提案のうち3件を 承認済み として AI運用ノウハウ に登録し、確認を挟みたい1件（社内チャットのルール）だけはあえて 下書き のまま残しました。</p>
+
+        <figure class="x-figure-caption">
+          <svg class="x-figure-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <circle cx="8.5" cy="10" r="1.5"/>
+            <path d="M21 15l-4.5-4.5L7 19"/>
+          </svg>
+          <figcaption>承認済み3件と下書き1件が、場面タグ・適用層・根拠ログID付きで入った「AI運用ノウハウ」リスト</figcaption>
+        </figure>
+
+        <p>この状態で、Work IQがオンの通常チャットから業務スキル（<code>daily-reply-kit</code>）を使い、社内チャット向けの進捗報告を作成します。どの行を参照したかが画面で分かるよう、「承認済みかつ該当する場面だけを使い、採用したIDと除外したIDを最後に出す」条件で確認しました。</p>
+        <p>結果、採用されたのは「ID 1（承認済み・全般）」だけでした。別場面のID 2・ID 3と、未承認のID 4（下書き）はきちんと除外されています。</p>
+
+        <figure class="x-figure-caption">
+          <svg class="x-figure-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <circle cx="8.5" cy="10" r="1.5"/>
+            <path d="M21 15l-4.5-4.5L7 19"/>
+          </svg>
+          <figcaption>Work IQオンの通常チャットで、承認済みかつ該当場面のID 1だけを採用し、別場面と下書き（ID 4）を除外できた画面</figcaption>
+        </figure>
+
+        <h3 id="sec-3-3">3. 通常のCopilot Chatの中で、同梱したPythonのLinterが動いた</h3>
+        <p>最後に、ZIPに入れたPythonスクリプト（<code>scripts/lint_reply.py</code>）が通常のチャットの中で実際に実行されるかを確認しました。</p>
+        <p>あえて誤りを含めたメモを <code>daily-reply-kit</code> に渡します。宛名は「佐藤部長」、日付は実際は水曜なのに誤った 「2026年11月25日（木）」 と曜日が抜けた「2026年11月26日」、さらに社内メモを1件混ぜています。確認のため、最後に <code>lint_reply.py</code> の結果だけ出力させました。</p>
+        <p>推論ログを開くと、サンドボックス内に <code>draft.txt</code> を書き出したあと、<code>cd /home/oai/skills/.../daily-reply-kit &amp;&amp; python3 scripts/lint_reply.py --mode scheduling --year 2026 --file ...</code> と、同梱したPythonスクリプトが実際にコマンド実行されていました。スクリプト単体のテストでも、誤った曜日「2026年11月25日（木）」を渡すとエラー（<code>weekday-mismatch</code>）で止まります。</p>
+
+        <figure class="x-figure-caption">
+          <svg class="x-figure-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <circle cx="8.5" cy="10" r="1.5"/>
+            <path d="M21 15l-4.5-4.5L7 19"/>
+          </svg>
+          <figcaption>通常のCopilot Chatの推論ログ。宛名を「佐藤様」に直した draft.txt に対し、ZIP同梱の scripts/lint_reply.py が実行されている</figcaption>
+        </figure>
+
+        <p>返ってきた日程調整メールでも、宛名が「佐藤様」に直り、誤っていた11月25日（木）も正しい 「2026年11月25日（水）」 へ修正されていました。社内確認メモも末尾に分かれ、最終チェックも <code>PASS</code> になっています。</p>
+
+        <figure class="x-figure-caption">
+          <svg class="x-figure-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <circle cx="8.5" cy="10" r="1.5"/>
+            <path d="M21 15l-4.5-4.5L7 19"/>
+          </svg>
+          <figcaption>Linterのチェックを通過した日程調整メール出力。誤った曜日「11月25日（木）」が「（水）」に修正され、社内確認メモも分離されている</figcaption>
+        </figure>
+
+        <p>日付と曜日の照合や敬称チェックのように正誤がはっきり決まる項目は、文章でお願いし続けるより、小さなPythonスクリプトをZIPに入れておくほうが確実です。</p>
+
+        <h2 id="sec-4">検証環境で再現するための設定とコード一式</h2>
+        <p>ここからは、上の検証環境を自分のMicrosoft 365で再現するための設定とコード一式です。</p>
+
+        <h3 id="sec-4-1">事前確認（必要な環境）</h3>
+        <p>作業を始める前に、自分のMicrosoft 365 Copilotの画面で次の2点を確認します。</p>
+        <ol>
+          <li>チャット画面の左上に「Work IQ」が表示され、オンになっていること</li>
+          <li>左メニューの「プラグイン」→「チャット」タブ→右上の「新しいエージェント」横にある下向き矢印（v）を開き、「スキルのアップロード」が出てくること</li>
+        </ol>
+        <p>Microsoft 365 Copilotのライセンスがあり、上記2点が有効な環境が前提です。テナントの展開状況や管理設定によって画面やツールの有無は異なります。通常のチャットからリストへ書き込めない環境の場合は、Copilot Studioの標準構成とSharePointの標準コネクタで同じ流れを組めます（利用枠や課金の扱いは契約や構成で変わるため、事前に管理画面で確認してください）。</p>
+
+        <h3 id="sec-4-2">2つのMicrosoft Listsの列設計</h3>
+        <p>Microsoft Listsで保存先を「マイ リスト」にして、次の2つのリストを作ります。最初は英字の列名で作っておき、あとから表示名だけ日本語へ変えると、スキルやツールから列を指定するときのエラーを防げます。</p>
+
+        <h4>1. AI改善ログ（会話の原文をそのまま残す）</h4>
+        <div class="x-table-wrap">
+          <table class="x-table">
+            <thead>
+              <tr>
+                <th>表示名</th>
+                <th>内部名（最初に英字で作成）</th>
+                <th>列の種類</th>
+                <th>用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>タイトル</td>
+                <td>Title（既定）</td>
+                <td>1行テキスト</td>
+                <td>不満の一言要約</td>
+              </tr>
+              <tr>
+                <td>ステータス</td>
+                <td>Status</td>
+                <td>選択肢</td>
+                <td>未実施（既定）／対応中／実施済み／見送り</td>
+              </tr>
+              <tr>
+                <td>対象スキル</td>
+                <td>TargetSkill</td>
+                <td>1行テキスト</td>
+                <td>対象のスキル名や用途名</td>
+              </tr>
+              <tr>
+                <td>場面タグ</td>
+                <td>SceneTag</td>
+                <td>選択肢</td>
+                <td>全般／社外メール／日程調整／社内チャット</td>
+              </tr>
+              <tr>
+                <td>依頼原文ログ</td>
+                <td>PromptLog</td>
+                <td>複数行テキスト</td>
+                <td>自分が送った依頼文の原文</td>
+              </tr>
+              <tr>
+                <td>NG出力ログ</td>
+                <td>BadOutputLog</td>
+                <td>複数行テキスト</td>
+                <td>問題が起きたCopilot出力の抜粋</td>
+              </tr>
+              <tr>
+                <td>指摘原文ログ</td>
+                <td>FeedbackLog</td>
+                <td>複数行テキスト</td>
+                <td>自分が返した文句・ダメ出しの原文</td>
+              </tr>
+              <tr>
+                <td>本来どうしてほしいか</td>
+                <td>ExpectedBehavior</td>
+                <td>複数行テキスト</td>
+                <td>期待する振る舞いや出力</td>
+              </tr>
+              <tr>
+                <td>落とし先区分</td>
+                <td>TargetLayer</td>
+                <td>選択肢</td>
+                <td>未分類（既定）／Linterスクリプト／SKILL.md定常ルール／場面別ノウハウ／見送り</td>
+              </tr>
+              <tr>
+                <td>反映メモ・ノウハウID</td>
+                <td>ResolutionNote</td>
+                <td>複数行テキスト</td>
+                <td>登録先のノウハウIDや反映内容</td>
+              </tr>
+              <tr>
+                <td>反映日</td>
+                <td>ResolvedDate</td>
+                <td>日付と時刻</td>
+                <td>反映した日（日付のみ）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>2. AI運用ノウハウ（承認したルールだけを残す）</h4>
+        <div class="x-table-wrap">
+          <table class="x-table">
+            <thead>
+              <tr>
+                <th>表示名</th>
+                <th>内部名（最初に英字で作成）</th>
+                <th>列の種類</th>
+                <th>用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>タイトル</td>
+                <td>Title（既定）</td>
+                <td>1行テキスト</td>
+                <td>ノウハウの名前</td>
+              </tr>
+              <tr>
+                <td>承認状態</td>
+                <td>ApprovalStatus</td>
+                <td>選択肢</td>
+                <td>下書き（既定）／承認済み／廃止</td>
+              </tr>
+              <tr>
+                <td>場面タグ</td>
+                <td>SceneTag</td>
+                <td>選択肢</td>
+                <td>全般／社外メール／日程調整／社内チャット</td>
+              </tr>
+              <tr>
+                <td>適用層</td>
+                <td>RuleLayer</td>
+                <td>選択肢</td>
+                <td>Linterスクリプト／定常ルール／場面別ノウハウ</td>
+              </tr>
+              <tr>
+                <td>決まり・ノウハウ本文</td>
+                <td>RuleBody</td>
+                <td>複数行テキスト</td>
+                <td>具体的なルール・判断基準</td>
+              </tr>
+              <tr>
+                <td>理由（起きた失敗）</td>
+                <td>Reason</td>
+                <td>複数行テキスト</td>
+                <td>何が起きたからこの決まりにしたか</td>
+              </tr>
+              <tr>
+                <td>根拠ログID</td>
+                <td>SourceLogIds</td>
+                <td>1行テキスト</td>
+                <td>元になった AI改善ログ のID（例：1,3）</td>
+              </tr>
+              <tr>
+                <td>承認日</td>
+                <td>ApprovedDate</td>
+                <td>日付と時刻</td>
+                <td>承認した日（日付のみ）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>リストを作ったら、それぞれのURL（末尾の <code>/AllItems.aspx</code> より前）をチャットに貼り、「このリストにテストとして1件追加して」と送ります。確認カードに <code>siteId</code> と <code>listId</code> が表示されるので、それを控えてから「キャンセル」を押せば、テスト行を増やさずに固定IDだけを取れます。この固定IDをスキルに書いておけば、Work IQが無関係な別リストを参照する事故を防げます。</p>
+
+        <h3 id="sec-4-3">ZIPスキル3本のフォルダ構成</h3>
+        <p>日々の運用で誤発火を防ぐため、スキルは役割ごとに3本へ分けます。</p>
+        <ol>
+          <li>毎日の文句を貯めるスキル（<code>feedback-logger</code>）：普段のチャットで不満が出たその場で呼び出し、会話の原文を AI改善ログ へ1件だけ書き込む軽量スキル</li>
+          <li>貯まったログを棚卸し・反映するスキル（<code>skill-feedback-loop-pro</code>）：数件たまったら別チャットで呼び出し、4層仕分けの提案から承認済みノウハウへの昇格・ログ更新まで行うスキル</li>
+          <li>普段の業務スキル（<code>daily-reply-kit</code>）：実務のメール・チャット作成を担い、承認済みノウハウの読み分けとPython Linterを実行するスキル</li>
+        </ol>
+        <p>検証時は記録と棚卸しを1本にまとめて試しましたが、再現用は「普段の会話の途中でサッと貯める用」と「別チャットでまとめて棚卸しする用」を切り分けてあります。分けておくことで、記録のたびに長い棚卸し手順を読ませずに済み、誤って棚卸しが走る事故も防げます。</p>
+
+        <div class="x-code-card">
+          <div class="x-code-bar">
+            <span class="x-code-lang">folder structure</span>
+            <button type="button" class="x-copy-btn">コピー</button>
+          </div>
+          <pre><code>feedback-logger/
+└── SKILL.md # AI改善ログの固定ID ＋ 会話原文の1件記録（普段使い用の軽量スキル）
+
+skill-feedback-loop-pro/
+├── SKILL.md # 2リストの固定ID ＋ Work IQの参照制限 ＋ 4層棚卸し＆2段階承認反映
+└── references/
+    └── routing_criteria.md # どこに反映するかの振り分け基準
+
+daily-reply-kit/
+├── SKILL.md # 基本ルール ＋ Work IQの参照制限 ＋ 場面別の読み分け表 ＋ Linter実行
+├── references/
+│   ├── external_email.md # 社外メール用の細かなルール（宛名・名乗り・社内メモ分離）
+│   ├── scheduling.md # 日程調整用のルール（曜日表記・URL未発行の扱い）
+│   └── internal_chat.md # 社内チャット用のルール（絵文字抑制・箇条書き）
+└── scripts/
+    └── lint_reply.py # Python標準ライブラリだけで動くチェック用Linter</code></pre>
+        </div>
+
+        <h4>1. 毎日の文句を貯めるスキル（<code>feedback-logger</code>）の中身</h4>
+        <p>普段の業務チャットでCopilotの返答に違和感が出たとき、「今の文句を改善ログに入れて」「今の会話ログを残して」と送るだけで動く記録専用スキルです。役割を AI改善ログ への1件書き込みだけに絞り、<code>SKILL.md</code> 単体で軽く保ちます。</p>
+
+        <div class="x-code-card">
+          <div class="x-code-bar">
+            <span class="x-code-lang">feedback-logger/SKILL.md</span>
+            <button type="button" class="x-copy-btn">コピー</button>
+          </div>
+          <pre><code>---
+name: feedback-logger
+description: 普段のCopilotとの会話で起きた不満・ダメ出しを、その場の会話原文（依頼原文・NG出力の抜粋・指摘原文・期待する振る舞い）ごとMicrosoft Lists（AI改善ログ）へ1件記録するときに使う。「改善ログに入れて」「今の文句を貯めて」「今の会話ログを残して」と頼まれたときに起動する。棚卸しやAI運用ノウハウへの書き込みは行わない。
+---
+
+# 会話原文フィードバック記録スキル（AI改善ログ専用）
+
+## 1. 記録先リストの設定（自分の環境に合わせて書き換える）
+- リスト名: AI改善ログ
+- siteId: &lt;自分のsiteId&gt;
+- listId: &lt;AI改善ログのlistId&gt;
+
+## 2. Work IQの取りすぎ防止ガード（厳守）
+- 参照してよいのは「現在の会話履歴」だけとする。過去の別チャット、メール、Teams、他人のファイル、別リストを横断検索して推測を混ぜない。
+- 書き込み先は上記固定IDの「AI改善ログ」のみとし、「AI運用ノウハウ」への登録やスキル本体の書き換えはこのスキルでは行わない。
+
+## 3. 記録手順
+ユーザーが「改善ログに入れて」「今の文句を貯めて」「今の会話ログを残して」などと依頼したら、次の順で実行する。
+1. 直前の会話から次の項目を抜き出す。
+- Title：不満の一言要約
+- TargetSkill：使っていたスキル名や用途名（例：daily-reply-kit／社外メール）
+- SceneTag：全般／社外メール／日程調整／社内チャット のいずれか
+- PromptLog：ユーザーが送った依頼文の原文（要約して潰さない）
+- BadOutputLog：問題が起きたCopilot出力の該当部分の原文抜粋
+- FeedbackLog：ユーザーが返した文句・ダメ出しの原文
+- ExpectedBehavior：本来どうしてほしいか
+2. Status は「未実施」、TargetLayer は「未分類」として、AI改善ログへ1件だけ追加する（確認カードが表示されるので、ユーザーの「確認」で確定する）。
+3. 登録が完了したら、アイテムID・タイトル・場面タグだけを2行以内で返して終わる。この場で棚卸しは始めない。</code></pre>
+        </div>
+
+        <h4>2. 貯まったログを棚卸し・反映するスキル（<code>skill-feedback-loop</code>）の中身</h4>
+        <p>数件たまったタイミングで新しいチャットを開き、「改善ログを棚卸しして」と呼び出す棚卸し専用スキルです。後述する「大量書き込み時の重複」を防ぐため、ノウハウ登録とログのクローズを2段階に分ける手順を組み込んであります。</p>
+
+        <div class="x-code-card">
+          <div class="x-code-bar">
+            <span class="x-code-lang">skill-feedback-loop-pro/SKILL.md</span>
+            <button type="button" class="x-copy-btn">コピー</button>
+          </div>
+          <pre><code>---
+name: skill-feedback-loop
+description: Microsoft Lists（AI改善ログ）に貯まった未実施ログをまとめて棚卸しし、「Linterスクリプト／SKILL.md定常ルール／場面別ノウハウ（references・AI運用ノウハウList）／見送り」の4層へ仕分けて提案し、人の承認後にナレッジListへの昇格とログの実施済み更新を行うときに使う。
+---
+
+# スキル改善・4層棚卸し＆承認反映スキル（2リスト＋多段承認版）
+
+## 1. 対象2リストの設定（自分の環境に合わせて書き換える）
+- siteId: &lt;自分のsiteId&gt;
+- List①（生ログ）AI改善ログ / listId: &lt;AI改善ログのlistId&gt;
+- List②（承認済みナレッジ）AI運用ノウハウ / listId: &lt;AI運用ノウハウのlistId&gt;
+
+## 2. Work IQの取りすぎ防止ガード（厳守）
+- 参照対象は、上記2つの固定リストとユーザーが今回添付・提示したファイルだけに限定する。無関係なメール・Teams・他人のファイル・別リストを横断検索して推測を混ぜない。
+- 棚卸しで読むのは AI改善ログ のうち Status = 「未実施」の行だけとする。重複確認が必要なときだけ AI運用ノウハウ の ApprovalStatus = 「承認済み」の行を読む。
+
+## 3. 手順A：4層仕分けの提案（まだリストを更新しない）
+ユーザーが「改善ログを棚卸しして」と依頼したときに実行する。
+1. 同梱の references/routing_criteria.md を読み、4層（Linterスクリプト／SKILL.md定常ルール／場面別ノウハウ／見送り）の振り分け基準を確認する。
+2. AI改善ログから Status = 「未実施」の行を全件取得する。
+3. 依頼原文（PromptLog）・NG出力原文（BadOutputLog）・指摘原文（FeedbackLog）を突き合わせ、同じ原因のログを統合して4層へ振り分け、表で提示する（列：ログID / 場面タグ / 落とし先区分 / 提案内容・理由 / 反映先）。
+4. 「どのIDを採用しますか？ AI運用ノウハウへは『承認済み』で即時昇格するか、『下書き』で登録して二次承認にするかも教えてください」と尋ねて止まる。
+
+## 4. 手順B：承認後の反映（操作ミスを防ぐため2段階に分けて実行する）
+1. まず承認分だけを AI運用ノウハウ へ登録する（ApprovalStatus は指定どおり「承認済み」または「下書き」とし、「承認済み」のときは ApprovedDate も設定。SceneTag・RuleLayer・RuleBody・Reason・SourceLogIds を設定）。
+2. 更新する SKILL.md / references/*.md / scripts/lint_*.py の内容は、Markdownプレビューではなく「text」形式のコードブロックで出力し、先頭のYAMLフロントマター（---、name、description、---）を省略しない。元の SKILL.md が会話に添付・貼付されていない場合は、既存ルールを消さないよう差分ブロックで出す。
+3. 昇格が終わったら、次のやり取りで AI改善ログ の対象IDを Status = 「実施済み」（見送りは「見送り」）、TargetLayer、ResolutionNote（昇格先ノウハウID含む）、ResolvedDate へ更新する。</code></pre>
+        </div>
+
+        <p>棚卸し時に読み込む <code>references/routing_criteria.md</code> もそのまま使います。</p>
+
+        <div class="x-code-card">
+          <div class="x-code-bar">
+            <span class="x-code-lang">references/routing_criteria.md</span>
+            <button type="button" class="x-copy-btn">コピー</button>
+          </div>
+          <pre><code># 棚卸し時の4層振り分け基準（都度読む）
+
+AI改善ログの会話原文（PromptLog・BadOutputLog・FeedbackLog）を読み、同じ原因のログを統合したうえで、次の4層のどれへ落とすかを判定する。
+
+- Linterスクリプト：正誤が機械的に0/1で判定できるもの（特に2回以上起きた失敗）。例：日付と曜日の整合、宛名の役職止め、複数案見出し・解説語の混入、絵文字の混入 → scripts/lint_*.py に追加
+- SKILL.md定常ルール：場面を問わず毎回必ず守るべき核の原則で、消すと答えが悪くなるもの → SKILL.md 本体の「定常ルール」へ1文＋理由で追加（短く保つ）
+- 場面別ノウハウ：特定の場面・相手先だけで必要な細かな手順や判断基準 → references/&lt;場面&gt;.md と AI運用ノウハウ List（SceneTag付き）へ切り出す
+- 見送り（または削除）：その場限りの特例、AIが指示なしでもできる一般論、既存ルールとの重複 → スキルには入れず AI改善ログを「見送り」（理由付き）で閉じる
+
+優先順：①機械判定できるならまずLinter → ②文章判断は定常と場面別を切り分け、特定場面は必ず外へ逃がす → ③どの決まりにも必ず「起きた失敗（理由）」を1文添える。</code></pre>
+        </div>
+
+        <h4>3. 普段の業務スキル（<code>daily-reply-kit</code>）の中身</h4>
+        <p><code>SKILL.md</code> 本体はなるべく短く保ち、基本ルール・Work IQの参照制限・場面別の読み分け表・Linterの必須実行の4点だけを置きます。</p>
+
+        <div class="x-code-card">
+          <div class="x-code-bar">
+            <span class="x-code-lang">daily-reply-kit/SKILL.md</span>
+            <button type="button" class="x-copy-btn">コピー</button>
+          </div>
+          <pre><code>---
+name: daily-reply-kit
+description: 仕事で使う社外メール下書き、日程調整メール、社内チャット報告を作成するときに使う。定常ルール・場面別ノウハウ（references/および承認済みAI運用ノウハウList）・機械Linter（scripts/lint_reply.py）を段階的に使って出力する。
+---
+
+# 日常業務のメール返信・社内報告スキル（4層構成）
+
+## 1. 定常ルール（全場面で毎回守る核だけ）
+- ユーザーが複数案・比較案を明示した場合を除き、そのままコピーして使える完成版を1案だけ出力する。前置き・解説・調整ポイントは付けない（同じ「3案と不要な解説が出る」問題が繰り返されたため）。
+- 入力メモにない事実・期限・URL・担当者を推測して補わない。
+
+## 2. Work IQの取りすぎ防止ガード（厳守）
+Work IQはオンにするとM365内の幅広い情報を自動で拾ってしまうため、文面作成時は次の参照境界を必ず守る。
+- 参照禁止：「AI改善ログ」（生ログ・NG出力・見送り案が入ったリスト）は絶対に検索・参照しない。ユーザーが明示していない過去のメール・Teams・会議メモも勝手に混ぜない。
+- 条件付き参照のみ許可：最新の運用ルールを確認する必要がある場合だけ、下の固定IDの「AI運用ノウハウ」リストのみを参照し、ApprovalStatus が「承認済み」かつ SceneTag が今回の場面（または「全般」）の行だけを読む。「下書き」「廃止」や別場面の行は使わない。
+- ナレッジリスト名: AI運用ノウハウ
+- siteId: &lt;自分のsiteId&gt;
+- listId: &lt;AI運用ノウハウのlistId&gt;
+
+## 3. 場面別の都度分岐（該当するファイルだけ読む）
+- 社外向けお礼・案内・返信メール → references/external_email.md（SceneTag: 社外メール）
+- 日程調整メール → references/scheduling.md ＋社外宛てなら references/external_email.md（SceneTag: 日程調整）
+- 社内チャット（Slack・Teams）報告 → references/internal_chat.md（SceneTag: 社内チャット）
+
+## 4. 出力前の機械Linter検証（必須）
+下書きを作ったら、ユーザーへ返す前に必ず scripts/lint_reply.py を実行して機械検査する。
+- コマンド例：python3 scripts/lint_reply.py --mode &lt;external_email|scheduling|internal_chat&gt; --year 2026 --file draft.txt
+- status が FAIL になったら errors をすべて直して再実行し、PASS になった完成版だけを出力する。</code></pre>
+        </div>
+
+        <p>同梱した <code>scripts/lint_reply.py</code> の全文です。外部通信できない環境でもそのまま動くよう、Pythonの標準ライブラリ（<code>re</code>・<code>datetime</code>・<code>json</code>）だけで複数案見出し・解説見出し・宛名の役職止め・絵文字・曜日欠落および曜日不一致の5項目をチェックします。</p>
+
+        <div class="x-code-card">
+          <div class="x-code-bar">
+            <span class="x-code-lang">scripts/lint_reply.py</span>
+            <button type="button" class="x-copy-btn">コピー</button>
+          </div>
+          <pre><code>#!/usr/bin/env python3
+"""日常業務のメール・社内チャット文面の機械チェック用 Linter（標準ライブラリのみ）。"""
+import argparse
+import datetime
+import json
+import re
+import sys
+
+WEEKDAYS_JA = ["月", "火", "水", "木", "金", "土", "日"]
+EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u23F0-\u23FF]+")
+MULTI_DRAFT_RE = re.compile(r"(^|\n)\s*(案\s*[123１２３]|①\s*おすすめ|②\s*|③\s*|パターン\s*[123１２３])")
+COMMENTARY_RE = re.compile(r"(調整ポイント|変更のポイント|変更方針|作成意図)\s*[:：]")
+ROLE_NO_SAMA_RE = re.compile(r"[^\s 、。様]+(部長|課長|係長|社長|専務|常務|室長|マネージャー)(?!様)")
+DATE_WITH_WD_RE = re.compile(r"(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日\s*[（(]([月火水木金土日])[）)]")
+DATE_ONLY_RE = re.compile(r"(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日(?!\s*[（(][月火水木金土日][）)])")
+
+
+def lint_text(text: str, mode: str, base_year: int, allow_multi: bool = False) -&gt; list[dict]:
+    errors = []
+    if not allow_multi and MULTI_DRAFT_RE.search(text):
+        errors.append({"rule": "single-draft-only", "message": "複数案の見出しが含まれています。指定がない限り完成版を1案だけにしてください。"})
+    m_com = COMMENTARY_RE.search(text)
+    if m_com:
+        errors.append({"rule": "no-commentary", "message": f"解説見出し「{m_com.group(1)}」が含まれています。そのまま送れる本文だけにしてください。"})
+    if mode in ("external_email", "scheduling"):
+        for m in ROLE_NO_SAMA_RE.finditer(text):
+            errors.append({"rule": "honorific-sama-required", "message": f"宛名に役職止め「{m.group(0)}」があります。「氏名＋様」に直してください。"})
+    if mode == "internal_chat":
+        m_em = EMOJI_RE.search(text)
+        if m_em:
+            errors.append({"rule": "no-emoji-in-internal-chat", "message": f"社内チャット文面に絵文字「{m_em.group(0)}」が含まれています。明示指定がない限り削除してください。"})
+    if mode == "scheduling":
+        for m in DATE_ONLY_RE.finditer(text):
+            errors.append({"rule": "weekday-required", "message": f"日付「{m.group(0)}」に曜日が付いていません。必ず（月）〜（日）を付けてください。"})
+        for m in DATE_WITH_WD_RE.finditer(text):
+            y = int(m.group(1)) if m.group(1) else base_year
+            mo, d, wd = int(m.group(2)), int(m.group(3)), m.group(4)
+            try:
+                actual_wd = WEEKDAYS_JA[datetime.date(y, mo, d).weekday()]
+            except ValueError:
+                errors.append({"rule": "invalid-date", "message": f"存在しない日付です：{y}年{mo}月{d}日"})
+                continue
+            if actual_wd != wd:
+                errors.append({"rule": "weekday-mismatch", "message": f"{y}年{mo}月{d}日の曜日は（{actual_wd}）ですが、（{wd}）になっています。"})
+    return errors
+
+
+def main() -&gt; int:
+    p = argparse.ArgumentParser(description="Lint draft reply text mechanically.")
+    p.add_argument("--mode", required=True, choices=["external_email", "scheduling", "internal_chat"])
+    p.add_argument("--year", type=int, default=2026)
+    p.add_argument("--allow-multi", action="store_true")
+    p.add_argument("--file", help="Path to draft text file (reads stdin if omitted)")
+    args = p.parse_args()
+    text = open(args.file, encoding="utf-8").read() if args.file else sys.stdin.read()
+    errors = lint_text(text, args.mode, args.year, args.allow_multi)
+    print(json.dumps({"status": "PASS" if not errors else "FAIL", "mode": args.mode, "error_count": len(errors), "errors": errors}, ensure_ascii=False, indent=2))
+    return 0 if not errors else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())</code></pre>
+        </div>
+
+        <p>場面別に読み分ける <code>references/</code> は1ファイル10〜15行程度に絞ります。日程調整用の <code>references/scheduling.md</code> は次のとおりです。</p>
+
+        <div class="x-code-card">
+          <div class="x-code-bar">
+            <span class="x-code-lang">references/scheduling.md</span>
+            <button type="button" class="x-copy-btn">コピー</button>
+          </div>
+          <pre><code># 日程調整メールの細分化ノウハウ（都度分岐で読む）
+
+社外・社内との打ち合わせ日程調整メールを作るときだけ読む。社外宛てなら references/external_email.md もあわせて読む。
+
+## 候補日時の書き方
+- すべての候補日に必ず曜日を付ける（例：11月25日（水）10:00〜11:00）。曜日が抜けると相手がカレンダーと照合しにくいため。
+- 候補日時は箇条書きで、日付・曜日・開始時刻・終了時刻の表記を統一する。
+- 年月日と曜日の整合は、頭で計算せず必ず scripts/lint_reply.py --mode scheduling --year &lt;基準年&gt; で機械検算する。
+- 基準年が一意に判断できない場合は曜日を推測せず、確認が必要な旨を社内確認メモへ残す。
+
+## 会議URLの扱い
+- オンライン会議URLが日程確定後に発行される場合は、「会議URLは日程確定後にお送りいたします」と明記し、仮のURLを作らない。</code></pre>
+        </div>
+
+        <h3 id="sec-4-4">ZIP化のルールとチャットからの呼び出し方</h3>
+        <p>ZIPを作るときは親フォルダを丸ごと圧縮せず、フォルダ内の <code>SKILL.md</code>・<code>references/</code>・<code>scripts/</code> を直接選んで圧縮します（<code>feedback-logger</code> は <code>SKILL.md</code> 1ファイルだけを圧縮します）。解凍した直下に <code>SKILL.md</code> がないと読み込まれません。「プラグイン」→「チャット」タブ→「スキルのアップロード」から3本とも登録すれば完了です。</p>
+        <p>普段のチャットで不満が出たら「今の文句を改善ログに入れて」（<code>feedback-logger</code>）、数件たまったら新しいチャットで「改善ログを棚卸しして」（<code>skill-feedback-loop-pro</code>）、実務で文面を作るときは「このメモから日程調整メールを作って」（<code>daily-reply-kit</code>）と話しかければ、<code>description</code> に合うスキルが自動で呼ばれます。狙ったスキルを確実に動かしたいときは、文頭にスキル名を書いておくと安定します。</p>
+
+        <h2 id="sec-5">検証で見つかった4つの注意点</h2>
+        <p>検証環境で一通り動かして分かった制約と対策もまとめておきます。</p>
+
+        <h3 id="sec-5-1">1. 1回で複数リストへ大量に書き込むと、確認カードが重なって重複する</h3>
+        <p>最初に「AI運用ノウハウ に4件追加＋AI改善ログ を3件更新」を1回のやり取りでまとめて頼んだところ、確認カードが連続して立ち上がり、タイミングが重なって AI運用ノウハウ に同じ行が何件も重複登録されました。</p>
+        <p>1回のやり取りで書き込む対象は1つのリスト・数件以内に絞り、①ノウハウ用リストへの登録を終わらせる → ②次の発言でログ用リストを実施済みに更新する、の2段階に分けます。先ほどの <code>skill-feedback-loop</code> の <code>SKILL.md</code> にはこの分割手順を組み込んであります。</p>
+
+        <h3 id="sec-5-2">2. Work IQは「スキルを使わないで」と指示しても過去文脈を拾う</h3>
+        <p>検証中、意図的に「スキルは使わず」と指示してNG出力を出そうとした際、Work IQが過去の会話や登録済みスキルを自動で拾い、宛名を「佐藤様」と正しく整えてしまう挙動がありました。</p>
+        <p>便利な一方、制御しないと意図しない過去ログや未承認メモまで混ざることが分かります。生ログと承認済みノウハウを物理的に別リストへ分け、スキル側にも固定IDと「承認済みのみ参照」を書いておく必要があります。</p>
+
+        <h3 id="sec-5-3">3. 同名スキルを再アップロードすると、上書きされず2つ並ぶ</h3>
+        <p>現在のCopilot Chatには、アップロードした個人スキルを画面上で直接編集・上書きする機能がありません。同じ <code>name</code> のZIPをそのまま上げ直すと、新旧2つが並びます。</p>
+        <p>また検証環境では、「チャット」タブから上げた個人スキルでも、再読み込み後の管理・削除は「Cowork」タブ側（「プラグイン」→「Cowork」タブ→「すべてを管理」）で行う仕様でした（テナントの展開状況によってタブ名や配置は異なる場合があります）。</p>
+        <p>更新するときは、古いスキルを詳細画面の「…」→「削除」で消してから新しいZIPをアップロードします。</p>
+
+        <h3 id="sec-5-4">4. 更新版の <code>SKILL.md</code> を markdown 形式で出力させると途中で切れる</h3>
+        <p>棚卸し後に更新版の <code>SKILL.md</code> を出力させた際、markdown 形式のコードブロックだとプレビュー表示と先頭の <code>---</code> がぶつかり、1行目の途中で切れる現象が起きました。</p>
+        <p>text 形式のコードブロックで出力させ、先頭の <code>---</code> と <code>name:</code> が欠けていないか確認してから保存するのが確実です。すでに作り込んだスキルを棚卸しする場合は、既存ルールが消えないよう現行の <code>SKILL.md</code> をチャットに添付してから実行します。</p>
+
+        <h2 id="sec-6">まずはリスト2つとLinter 1本から</h2>
+        <p>全社展開や自動連携を最初から作り込む必要はありません。規模が広がってくればPower AutomateやCopilot Studioを組み合わせる手もありますが、まずは自分のマイ リストに AI改善ログ と AI運用ノウハウ を作り、よく使うスキル1つに「一番よく直しているチェック」を入れたPython Linterを1本載せるだけで始められます。</p>
+        <p>日々の会話で気になった瞬間に原文ごとログに入れ、数件たまったら棚卸しして承認する。この小さなサイクルを回し始めれば、Microsoft 365の環境だけでもスキルは着実に育っていきます。</p>
+
+        <h2 id="sec-7">参考（Microsoft公式情報）</h2>
+        <p>宣言型エージェント向けのドキュメントですが、<code>SKILL.md</code> の基本記法やZIPパッケージ上限、サンドボックスの仕様を確かめる参考になります。</p>
+      </div>
+
+      <footer class="x-article-footer">
+        <span>· 11月21日</span>
+        <a href="#top" class="x-footer-btn">先頭へ戻る</a>
+      </footer>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      // Theme switcher (Light / Dim / Dark)
+      const root = document.documentElement;
+      const themeBtns = document.querySelectorAll('[data-set-theme]');
+      const savedTheme = localStorage.getItem('x-article-theme');
+      const initialTheme = savedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+      function applyTheme(theme) {
+        root.setAttribute('data-theme', theme);
+        themeBtns.forEach((btn) => {
+          btn.setAttribute('aria-pressed', btn.getAttribute('data-set-theme') === theme ? 'true' : 'false');
+        });
+        try {
+          localStorage.setItem('x-article-theme', theme);
+        } catch (_) {}
+      }
+
+      applyTheme(initialTheme);
+      themeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => applyTheme(btn.getAttribute('data-set-theme')));
+      });
+
+      // Reading progress bar
+      const progressEl = document.getElementById('readingProgress');
+      function updateProgress() {
+        const scrollTop = window.scrollY || document.documentElement.scrollTop;
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (scrollTop / maxScroll) * 100)) : 0;
+        progressEl.style.width = pct + '%';
+      }
+      window.addEventListener('scroll', updateProgress, { passive: true });
+      window.addEventListener('resize', updateProgress, { passive: true });
+      updateProgress();
+
+      // Build TOC from h2/h3 headings
+      const tocToggle = document.getElementById('tocToggle');
+      const tocDrawer = document.getElementById('tocDrawer');
+      const tocList = document.getElementById('tocList');
+      const headings = document.querySelectorAll('.x-article-body h2, .x-article-body h3');
+
+      headings.forEach((h) => {
+        if (!h.id) return;
+        const li = document.createElement('li');
+        li.className = h.tagName === 'H3' ? 'toc-h3' : 'toc-h2';
+        const a = document.createElement('a');
+        a.href = '#' + h.id;
+        a.textContent = h.textContent;
+        a.addEventListener('click', () => {
+          tocDrawer.classList.remove('is-open');
+          tocToggle.setAttribute('aria-expanded', 'false');
+        });
+        li.appendChild(a);
+        tocList.appendChild(li);
+      });
+
+      tocToggle.addEventListener('click', () => {
+        const open = tocDrawer.classList.toggle('is-open');
+        tocToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+
+      // Code block copy buttons
+      document.querySelectorAll('.x-copy-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const code = btn.closest('.x-code-card').querySelector('pre code');
+          if (!code) return;
+          const text = code.textContent;
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch (_) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          btn.textContent = 'コピーしました';
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.textContent = 'コピー';
+            btn.classList.remove('copied');
+          }, 1800);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
