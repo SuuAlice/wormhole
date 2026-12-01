@@ -1,0 +1,28 @@
+$inFile  = (Get-ChildItem *.avi)[0].FullName
+$outDir  = "."          # USBへ直接出すなら "D:\" などに変更
+$chunkMB = 3072         # 1ファイルあたり 3GB
+
+$baseName = [IO.Path]::GetFileName($inFile)
+$buf = New-Object byte[] (64MB)
+$fs = [IO.File]::OpenRead($inFile)
+
+try {
+    $idx = 0
+    while ($fs.Position -lt $fs.Length) {
+        $outPath = Join-Path $outDir ("{0}.part{1:D3}" -f $baseName, $idx)
+        $os = [IO.File]::Create($outPath)
+        try {
+            $writtenMB = 0
+            while ($writtenMB -lt $chunkMB -and ($r = $fs.Read($buf, 0, $buf.Length)) -gt 0) {
+                $os.Write($buf, 0, $r)
+                $writtenMB += 64
+            }
+        } finally {
+            $os.Close()
+        }
+        Write-Host "作成完了: $outPath"
+        $idx++
+    }
+} finally {
+    $fs.Close()
+}
