@@ -1,1 +1,0 @@
-$f=[IO.File]::OpenRead("video.avi");$b=new-object byte[] 1GB;while($f.Position-lt$f.Length){$o=[IO.File]::Create("out.$($i++)");1..3|%{if($r=$f.Read($b,0,$b.Length)){$o.Write($b,0,$r)}};$o.Close()};$f.Close()
